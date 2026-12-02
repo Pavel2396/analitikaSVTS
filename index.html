@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аналитика Сервиса Теплый Стан</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fontsource@5.0.0/inter/index.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: rgba(17, 24, 39, 0.7);
+            --bg-input: rgba(15, 23, 42, 0.9);
+            --border-color: rgba(99, 102, 241, 0.15);
+            --border-hover: rgba(99, 102, 241, 0.4);
+            --accent-primary: #6366f1;
+            --accent-secondary: #8b5cf6;
+            --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --money-color: #10b981;
+            --percent-color: #f59e0b;
+            --number-color: #6366f1;
+            --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.4);
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.15);
+            --color-good: #10b981;
+            --color-warn: #f59e0b;
+            --color-bad: #ef4444;
+            --bg-good: rgba(16, 185, 129, 0.12);
+            --bg-warn: rgba(245, 158, 11, 0.12);
+            --bg-bad: rgba(239, 68, 68, 0.12);
+        }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; overflow-x: hidden; }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%), radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 50%), radial-gradient(circle at 50% 50%, rgba(167, 139, 250, 0.04) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 30px 20px; position: relative; z-index: 1; }
+        .header { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px 35px; margin-bottom: 30px; box-shadow: var(--shadow-lg); position: relative; overflow: hidden; }
+        .header::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent-gradient); }
+        .header-content { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+        .header h1 { font-size: 28px; font-weight: 700; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -0.5px; }
+        .header-logo { display: flex; align-items: center; gap: 12px; }
+        .header-logo-icon { width: 44px; height: 44px; background: var(--accent-gradient); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3); }
+        .header-right { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .current-date { font-size: 14px; color: var(--text-secondary); background: rgba(99, 102, 241, 0.1); padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border-color); font-weight: 500; }
+        .user-info { display: flex; align-items: center; gap: 10px; background: rgba(16, 185, 129, 0.1); padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 13px; color: var(--success); font-weight: 600; }
+        .user-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .btn-logout { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+        .btn-logout:hover { background: rgba(239, 68, 68, 0.25); }
+        .tabs { display: flex; gap: 12px; margin-bottom: 30px; background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 16px; padding: 8px; }
+        .tab-btn { flex: 1; padding: 16px 24px; background: transparent; border: none; border-radius: 12px; color: var(--text-secondary); font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .tab-btn:hover { color: var(--text-primary); background: rgba(99, 102, 241, 0.1); }
+        .tab-btn.active { background: var(--accent-gradient); color: white; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3); }
+        .tab-content { display: none; animation: fadeIn 0.4s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .section-block { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px; margin-bottom: 25px; box-shadow: var(--shadow-lg); transition: all 0.3s ease; }
+        .section-block:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lg), var(--shadow-glow); }
+        .section-header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--border-color); }
+        .section-icon { width: 42px; height: 42px; background: var(--accent-gradient); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 6px 16px rgba(99, 102, 241, 0.25); }
+        .section-icon.competitor { background: linear-gradient(135deg, #ec4899 0%, #f472b6 100%); }
+        .section-icon.calendar { background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%); }
+        .section-header h2 { font-size: 20px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.3px; }
+        .section-header .subtitle { font-size: 13px; color: var(--text-muted); font-weight: 400; margin-top: 2px; }
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+        .metric-card { background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 14px; padding: 18px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; }
+        .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+        .metric-card.type-money::before { background: var(--money-color); }
+        .metric-card.type-percent::before { background: var(--percent-color); }
+        .metric-card.type-number::before { background: var(--number-color); }
+        .metric-card:hover { border-color: var(--border-hover); transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+        .metric-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .metric-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-badge.money { background: rgba(16, 185, 129, 0.15); color: var(--money-color); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .metric-badge.percent { background: rgba(245, 158, 11, 0.15); color: var(--percent-color); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .metric-badge.number { background: rgba(99, 102, 241, 0.15); color: var(--number-color); border: 1px solid rgba(99, 102, 241, 0.3); }
+        .metric-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .metric-input-wrapper { position: relative; }
+        .metric-input-wrapper label { display: block; font-size: 10px; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+        .input-with-suffix { position: relative; }
+        .input-with-suffix input { width: 100%; padding: 10px 32px 10px 12px; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 14px; font-weight: 500; font-family: inherit; transition: all 0.2s ease; }
+        .input-with-suffix input:focus { outline: none; border-color: var(--accent-primary); background: rgba(15, 23, 42, 1); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
+        .input-with-suffix input::placeholder { color: var(--text-muted); font-weight: 400; }
+        .input-with-suffix input[type=number]::-webkit-inner-spin-button, .input-with-suffix input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .input-with-suffix input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+        .input-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; pointer-events: none; }
+        .input-suffix.money { color: var(--money-color); }
+        .input-suffix.percent { color: var(--percent-color); }
+        .input-suffix.number { color: var(--number-color); }
+        .btn-analyze { width: 100%; padding: 18px; background: var(--accent-gradient); border: none; border-radius: 14px; color: white; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin-top: 10px; font-family: inherit; letter-spacing: 0.3px; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3); }
+        .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(99, 102, 241, 0.45); }
+        .btn-clear { width: 100%; padding: 14px; background: transparent; border: 1px solid var(--border-color); border-radius: 14px; color: var(--text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; margin-top: 12px; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-clear:hover { border-color: var(--danger); color: var(--danger); background: rgba(239, 68, 68, 0.05); }
+        .analytics-section { display: flex; flex-direction: column; gap: 25px; }
+        .table-wrapper { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px; box-shadow: var(--shadow-lg); overflow-x: auto; }
+        .table-wrapper h3 { color: var(--text-primary); margin-bottom: 20px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { background: rgba(99, 102, 241, 0.08); color: var(--text-secondary); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        td { font-size: 14px; color: var(--text-primary); font-weight: 500; }
+        tr:hover td { background: rgba(99, 102, 241, 0.03); }
+        .positive { color: var(--success); font-weight: 600; }
+        .negative { color: var(--danger); font-weight: 600; }
+        .neutral { color: var(--warning); font-weight: 600; }
+        /* Цветовое выделение ячеек */
+        .cell-good { background: var(--bg-good) !important; color: var(--color-good) !important; font-weight: 700; }
+        .cell-warn { background: var(--bg-warn) !important; color: var(--color-warn) !important; font-weight: 700; }
+        .cell-bad { background: var(--bg-bad) !important; color: var(--color-bad) !important; font-weight: 700; }
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 25px; }
+        .chart-container { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 20px; padding: 25px; box-shadow: var(--shadow-lg); cursor: pointer; transition: all 0.3s ease; position: relative; }
+        .chart-container:hover { border-color: var(--border-hover); transform: translateY(-2px); box-shadow: var(--shadow-lg), var(--shadow-glow); }
+        .chart-container::after { content: '🔍 Увеличить'; position: absolute; top: 12px; right: 15px; font-size: 11px; color: var(--text-muted); background: rgba(99, 102, 241, 0.1); padding: 4px 10px; border-radius: 6px; opacity: 0; transition: opacity 0.3s; }
+        .chart-container:hover::after { opacity: 1; }
+        .chart-container h3 { color: var(--text-primary); margin-bottom: 20px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .recommendations { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 20px; padding: 30px; box-shadow: var(--shadow-lg); }
+        .recommendations h3 { color: var(--text-primary); margin-bottom: 22px; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .rec-category { margin-bottom: 24px; }
+        .rec-category:last-child { margin-bottom: 0; }
+        .rec-category-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid; display: flex; align-items: center; gap: 10px; }
+        .rec-category-title.critical { color: var(--danger); border-color: var(--danger); }
+        .rec-category-title.warning { color: var(--warning); border-color: var(--warning); }
+        .rec-category-title.success { color: var(--success); border-color: var(--success); }
+        .rec-category-title.info { color: var(--accent-primary); border-color: var(--accent-primary); }
+        .rec-category-title.employee { color: #ec4899; border-color: #ec4899; }
+        .recommendation-item { background: var(--bg-input); padding: 16px 18px; border-radius: 12px; margin-bottom: 10px; border-left: 4px solid var(--accent-primary); transition: all 0.3s ease; }
+        .recommendation-item:hover { transform: translateX(4px); }
+        .recommendation-item.warning { border-left-color: var(--warning); }
+        .recommendation-item.critical { border-left-color: var(--danger); }
+        .recommendation-item.success { border-left-color: var(--success); }
+        .recommendation-item.employee { border-left-color: #ec4899; }
+        .rec-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+        .recommendation-item h4 { color: var(--text-primary); font-size: 14px; font-weight: 600; }
+        .rec-tag { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .rec-tag.critical { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+        .rec-tag.warning { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+        .rec-tag.success { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+        .rec-tag.employee { background: rgba(236, 72, 153, 0.15); color: #ec4899; }
+        .rec-body { color: var(--text-secondary); font-size: 13px; line-height: 1.6; margin-bottom: 10px; }
+        .rec-action { background: rgba(99, 102, 241, 0.08); padding: 10px 14px; border-radius: 8px; border-left: 3px solid var(--accent-primary); font-size: 13px; color: var(--text-primary); font-weight: 500; }
+        .rec-action::before { content: '🎯 '; }
+        .btn-download { width: 100%; padding: 16px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: none; border-radius: 14px; color: white; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.3s ease; margin-top: 20px; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3); }
+        .btn-download:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(16, 185, 129, 0.45); }
+        .btn-download:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+        .empty-state-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+        .empty-state p { font-size: 15px; }
+        
+        .auth-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .auth-card { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-color); border-radius: 24px; padding: 50px; max-width: 440px; width: 100%; box-shadow: var(--shadow-lg); text-align: center; }
+        .auth-card h1 { font-size: 24px; font-weight: 700; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; }
+        .auth-card .auth-subtitle { color: var(--text-secondary); margin-bottom: 30px; font-size: 14px; }
+        .auth-logo { font-size: 56px; margin-bottom: 16px; }
+        .auth-form { text-align: left; }
+        .auth-form label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .auth-form input { width: 100%; padding: 14px 16px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 10px; color: var(--text-primary); font-size: 15px; font-family: inherit; margin-bottom: 16px; transition: all 0.2s; }
+        .auth-form input:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
+        .btn-login { width: 100%; padding: 16px; background: var(--accent-gradient); border: none; border-radius: 12px; color: white; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.3s; font-family: inherit; box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3); }
+        .btn-login:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(99, 102, 241, 0.45); }
+        .auth-error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger); padding: 12px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .auth-error.show { display: block; }
+        
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); z-index: 2000; align-items: center; justify-content: center; padding: 20px; animation: fadeIn 0.3s ease; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 20px; padding: 25px; max-width: 800px; width: 90%; max-height: 85vh; overflow-y: auto; box-shadow: var(--shadow-lg); position: relative; }
+        .modal-close { position: absolute; top: 12px; right: 12px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--danger); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; z-index: 10; }
+        .modal-close:hover { background: rgba(239, 68, 68, 0.3); }
+        .modal-content h3 { color: var(--text-primary); margin-bottom: 18px; font-size: 18px; font-weight: 700; }
+        .modal-chart-wrapper { background: var(--bg-primary); border-radius: 12px; padding: 15px; }
+        .modal-chart-wrapper canvas { max-width: 100%; height: auto !important; }
+        
+        /* Period selector */
+        .period-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; align-items: end; }
+        .period-selector .period-field label { display: block; font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .period-selector select, .period-selector input[type="date"] {
+            width: 100%; padding: 12px 14px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 14px; font-family: inherit;
+            transition: all 0.2s;
+        }
+        .period-selector select:focus, .period-selector input[type="date"]:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); }
+        .period-selector input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+        .period-selector select option { background: var(--bg-secondary); color: var(--text-primary); }
+        .period-summary {
+            margin-top: 18px;
+            padding: 14px 18px;
+            background: rgba(99, 102, 241, 0.08);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 13px;
+        }
+        .period-summary .ps-item { display: flex; flex-direction: column; gap: 3px; }
+        .period-summary .ps-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .period-summary .ps-value { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+        
+        @media (max-width: 768px) {
+            .metrics-grid { grid-template-columns: 1fr; }
+            .charts-grid { grid-template-columns: 1fr; }
+            .header-content { flex-direction: column; align-items: flex-start; }
+            .header h1 { font-size: 22px; }
+            .tabs { flex-direction: column; }
+            .container { padding: 15px 10px; }
+            .section-block { padding: 20px; }
+            .auth-card { padding: 30px 20px; }
+            .period-selector { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="authScreen" class="auth-screen">
+        <div class="auth-card">
+            <div class="auth-logo">📊</div>
+            <h1>Аналитика Сервиса Теплый Стан</h1>
+            <p class="auth-subtitle">Введите данные для входа в систему</p>
+            <div class="auth-error" id="authError">Неверный логин или пароль</div>
+            <div class="auth-form">
+                <label>Логин</label>
+                <input type="text" id="loginInput" placeholder="Введите логин" autocomplete="username">
+                <label>Пароль</label>
+                <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
+                <button type="button" class="btn-login" id="loginBtn" onclick="doLogin()">Войти в систему</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp" style="display: none;">
+        <div class="container">
+            <div class="header">
+                <div class="header-content">
+                    <div class="header-logo">
+                        <div class="header-logo-icon">📊</div>
+                        <div><h1>Аналитика Сервиса Теплый Стан</h1></div>
+                    </div>
+                    <div class="header-right">
+                        <div class="current-date" id="currentDate"></div>
+                        <div class="user-info" id="userInfo">
+                            <div class="user-avatar" id="userAvatar">З</div>
+                            <span id="userName">Zhevlakov</span>
+                            <button class="btn-logout" onclick="doLogout()">Выйти</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('input', this)"><span>📝</span> Ввод Данных</button>
+                <button class="tab-btn" onclick="switchTab('analytics', this)"><span>📈</span> Аналитика и Отчеты</button>
+            </div>
+
+            <div id="inputTab" class="tab-content active">
+                <!-- ПЕРИОД АНАЛИЗА -->
+                <div class="section-block">
+                    <div class="section-header">
+                        <div class="section-icon calendar">📅</div>
+                        <div>
+                            <h2>Период Анализа</h2>
+                            <div class="subtitle">Выберите месяц и интервал дат для расчёта показателей</div>
+                        </div>
+                    </div>
+                    <div class="period-selector">
+                        <div class="period-field">
+                            <label>Месяц</label>
+                            <select id="periodMonth" onchange="onPeriodChange()">
+                                <option value="0">Январь</option>
+                                <option value="1">Февраль</option>
+                                <option value="2">Март</option>
+                                <option value="3">Апрель</option>
+                                <option value="4">Май</option>
+                                <option value="5">Июнь</option>
+                                <option value="6">Июль</option>
+                                <option value="7">Август</option>
+                                <option value="8">Сентябрь</option>
+                                <option value="9">Октябрь</option>
+                                <option value="10">Ноябрь</option>
+                                <option value="11">Декабрь</option>
+                            </select>
+                        </div>
+                        <div class="period-field">
+                            <label>С даты</label>
+                            <input type="date" id="periodFrom" onchange="onPeriodChange()">
+                        </div>
+                        <div class="period-field">
+                            <label>По дату</label>
+                            <input type="date" id="periodTo" onchange="onPeriodChange()">
+                        </div>
+                    </div>
+                    <div class="period-summary" id="periodSummary">
+                        <div class="ps-item">
+                            <span class="ps-label">Пройдено дней</span>
+                            <span class="ps-value" id="psPassed">—</span>
+                        </div>
+                        <div class="ps-item">
+                            <span class="ps-label">Всего дней в месяце</span>
+                            <span class="ps-value" id="psTotal">—</span>
+                        </div>
+                        <div class="ps-item">
+                            <span class="ps-label">Осталось дней</span>
+                            <span class="ps-value" id="psRemaining">—</span>
+                        </div>
+                        <div class="ps-item">
+                            <span class="ps-label">Прогресс месяца</span>
+                            <span class="ps-value" id="psProgress">—</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon">📋</div><div><h2>Общие Показатели</h2><div class="subtitle">Сводные данные по всем направлениям</div></div></div>
+                    <div class="metrics-grid" id="generalMetrics"></div>
+                </div>
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon">👥</div><div><h2>Смена Жарков</h2><div class="subtitle">Показатели смены Жарков</div></div></div>
+                    <div class="metrics-grid" id="zharMetrics"></div>
+                </div>
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon">👥</div><div><h2>Смена Кривоносов</h2><div class="subtitle">Показатели смены Кривоносов</div></div></div>
+                    <div class="metrics-grid" id="krivMetrics"></div>
+                </div>
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon">👤</div><div><h2>Болунов Данил</h2><div class="subtitle">Индивидуальные показатели</div></div></div>
+                    <div class="metrics-grid" id="bolMetrics"></div>
+                </div>
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon">👤</div><div><h2>Воложайкин Валерий</h2><div class="subtitle">Индивидуальные показатели</div></div></div>
+                    <div class="metrics-grid" id="volMetrics"></div>
+                </div>
+                <div class="section-block">
+                    <div class="section-header"><div class="section-icon competitor">🏆</div><div><h2>ВД Сервис Краснодар ГК</h2><div class="subtitle">Главный конкурент — фактические показатели</div></div></div>
+                    <div class="metrics-grid" id="competitorMetrics"></div>
+                </div>
+                <button class="btn-analyze" onclick="analyzeData()"><span>🔍</span> Провести Анализ</button>
+                <button class="btn-clear" onclick="clearAllData()"><span>🗑️</span> Очистить все данные</button>
+            </div>
+
+            <div id="analyticsTab" class="tab-content">
+                <div class="analytics-section">
+                    <div class="table-wrapper">
+                        <h3>📊 Сравнительная Таблица План/Факт/Прогноз</h3>
+                        <div id="tableContainer"><div class="empty-state"><div class="empty-state-icon">📭</div><p>Введите данные и нажмите "Провести Анализ"</p></div></div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <h3>👥 Сравнение Смен</h3>
+                        <div id="shiftTableContainer"></div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <h3>👤 Болунов Данил — План/Факт</h3>
+                        <div id="bolTableContainer"></div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <h3>👤 Воложайкин Валерий — План/Факт</h3>
+                        <div id="volTableContainer"></div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <h3>⚔️ Сравнение Сотрудников: Болунов vs Воложайкин</h3>
+                        <div id="employeeComparisonContainer"></div>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <h3>🏆 Сравнение с Конкурентом (ВД Сервис Краснодар ГК)</h3>
+                        <div id="competitorTableContainer"></div>
+                    </div>
+
+                    <div class="charts-grid" id="chartsGrid">
+                        <div class="chart-container"><div class="empty-state"><div class="empty-state-icon">📈</div><p>Графики появятся после анализа данных</p></div></div>
+                    </div>
+
+                    <div class="recommendations" id="recommendationsBlock">
+                        <h3>💡 Рекомендации и План Действий</h3>
+                        <div id="recommendationsList"><div class="empty-state"><div class="empty-state-icon">💡</div><p>Рекомендации будут сформированы на основе введённых данных</p></div></div>
+                        <button class="btn-download" id="pdfBtn" onclick="downloadPDF()"><span>📄</span> Скачать Отчет в PDF (A4)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="chartModal" class="modal-overlay" onclick="closeChartModal(event)">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeChartModalDirect()">✕</button>
+            <h3 id="chartModalTitle">График</h3>
+            <div class="modal-chart-wrapper">
+                <canvas id="chartModalCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAIRZaIzXRYmRwBPH_hPYSKq8F7-eQebbg",
+            authDomain: "analitika-servicets.firebaseapp.com",
+            projectId: "analitika-servicets",
+            storageBucket: "analitika-servicets.firebasestorage.app",
+            messagingSenderId: "266307943324",
+            appId: "1:266307943324:web:2644efa9c4864b3839e659"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const VALID_LOGIN = 'Zhevlakov';
+        const VALID_PASSWORD = '5614';
+        const USER_ID = 'zhevlakov_main';
+
+        let currentData = null;
+        let currentPeriodInfo = null;
+        let currentRecommendations = null;
+        let chartInstances = {};
+
+        const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+        function doLogin() {
+            const login = document.getElementById('loginInput').value.trim();
+            const password = document.getElementById('passwordInput').value;
+            const errorEl = document.getElementById('authError');
+            if (login === VALID_LOGIN && password === VALID_PASSWORD) {
+                errorEl.classList.remove('show');
+                sessionStorage.setItem('session_active', 'true');
+                enterApp();
+            } else {
+                errorEl.classList.add('show');
+                setTimeout(() => errorEl.classList.remove('show'), 3000);
+            }
+        }
+        function doLogout() {
+            sessionStorage.removeItem('session_active');
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('authScreen').style.display = 'flex';
+            document.getElementById('loginInput').value = '';
+            document.getElementById('passwordInput').value = '';
+        }
+        function enterApp() {
+            document.getElementById('authScreen').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            loadCloudData();
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && document.getElementById('authScreen').style.display !== 'none') doLogin();
+        });
+
+        async function saveCloudData() {
+            const data = collectData();
+            const period = getPeriodFromInputs();
+            try {
+                await db.collection('users').doc(USER_ID).collection('analytics').doc('current').set({
+                    data: data, period: period, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            } catch(e) { console.warn('Cloud save failed:', e.message); saveLocalData(); }
+        }
+        async function loadCloudData() {
+            try {
+                const doc = await db.collection('users').doc(USER_ID).collection('analytics').doc('current').get();
+                if (doc.exists) {
+                    const d = doc.data();
+                    if (d.data) applyDataToInputs(d.data);
+                    if (d.period) applyPeriodToInputs(d.period);
+                    return;
+                }
+            } catch(e) { console.warn('Cloud load failed:', e.message); }
+            loadLocalData();
+        }
+        function saveLocalData() {
+            Object.keys(metricsConfig).forEach(section => {
+                metricsConfig[section].forEach(metric => {
+                    ['plan', 'fact'].forEach(type => {
+                        const fieldId = `${section}_${metric.id}_${type}`;
+                        const el = document.getElementById(fieldId);
+                        if (el) localStorage.setItem('analytics_' + fieldId, el.value);
+                    });
+                });
+            });
+            // Сохраняем период
+            const period = getPeriodFromInputs();
+            localStorage.setItem('analytics_period', JSON.stringify(period));
+        }
+        function loadLocalData() {
+            Object.keys(metricsConfig).forEach(section => {
+                metricsConfig[section].forEach(metric => {
+                    ['plan', 'fact'].forEach(type => {
+                        const fieldId = `${section}_${metric.id}_${type}`;
+                        const savedValue = localStorage.getItem('analytics_' + fieldId);
+                        const el = document.getElementById(fieldId);
+                        if (savedValue !== null && el) el.value = savedValue;
+                    });
+                });
+            });
+            const savedPeriod = localStorage.getItem('analytics_period');
+            if (savedPeriod) {
+                try {
+                    const period = JSON.parse(savedPeriod);
+                    applyPeriodToInputs(period);
+                } catch(e) {}
+            }
+        }
+        function applyDataToInputs(data) {
+            Object.keys(data).forEach(section => {
+                if (metricsConfig[section]) {
+                    metricsConfig[section].forEach(metric => {
+                        if (data[section] && data[section][metric.id]) {
+                            const planField = document.getElementById(`${section}_${metric.id}_plan`);
+                            const factField = document.getElementById(`${section}_${metric.id}_fact`);
+                            if (planField && data[section][metric.id].plan !== undefined) planField.value = data[section][metric.id].plan;
+                            if (factField && data[section][metric.id].fact !== undefined) factField.value = data[section][metric.id].fact;
+                        }
+                    });
+                }
+            });
+        }
+        function applyPeriodToInputs(period) {
+            if (period.month !== undefined) document.getElementById('periodMonth').value = period.month;
+            if (period.from) document.getElementById('periodFrom').value = period.from;
+            if (period.to) document.getElementById('periodTo').value = period.to;
+            updatePeriodSummary();
+        }
+
+        const metricsConfig = {
+            general: [
+                { id: 'vd_obsch', label: 'ВД общ.', type: 'money' },
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', label: 'ВД КР', type: 'money' },
+                { id: 'vd_shsp', label: 'ВД ШСП', type: 'money' },
+                { id: '7plus', label: '7+', type: 'percent' },
+                { id: 'to0', label: 'ТО0', type: 'percent' },
+                { id: 'tech', label: 'Тех. выдача', type: 'percent' },
+                { id: 'ptz', label: 'ПТЗ', type: 'percent' },
+                { id: 'nch', label: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', label: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', label: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', label: 'ОЗЧ', type: 'percent' },
+                { id: 'reviews', label: 'Отзывы', type: 'number' }
+            ],
+            zhar: [
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', label: 'ВД КР', type: 'money' },
+                { id: '7plus', label: '7+', type: 'percent' },
+                { id: 'ptz_qty', label: 'ПТЗ количество', type: 'number' },
+                { id: 'ptz_money', label: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', label: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', label: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', label: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', label: 'ОЗЧ', type: 'percent' },
+                { id: 'reviews', label: 'Отзывы', type: 'number' }
+            ],
+            kriv: [
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', label: 'ВД КР', type: 'money' },
+                { id: '7plus', label: '7+', type: 'percent' },
+                { id: 'ptz_qty', label: 'ПТЗ количество', type: 'number' },
+                { id: 'ptz_money', label: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', label: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', label: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', label: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', label: 'ОЗЧ', type: 'percent' },
+                { id: 'reviews', label: 'Отзывы', type: 'number' }
+            ],
+            bol: [
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', label: 'ВД КР', type: 'money' },
+                { id: '7plus', label: '7+', type: 'percent' },
+                { id: 'ptz_qty', label: 'ПТЗ количество', type: 'number' },
+                { id: 'ptz_money', label: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', label: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', label: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', label: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', label: 'ОЗЧ', type: 'percent' }
+            ],
+            vol: [
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', label: 'ВД КР', type: 'money' },
+                { id: '7plus', label: '7+', type: 'percent' },
+                { id: 'ptz_qty', label: 'ПТЗ количество', type: 'number' },
+                { id: 'ptz_money', label: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', label: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', label: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', label: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', label: 'ОЗЧ', type: 'percent' }
+            ],
+            competitor: [
+                { id: 'vd_service', label: 'ВД Сервис', type: 'money' }
+            ]
+        };
+
+        const sectionMap = { general: 'generalMetrics', zhar: 'zharMetrics', kriv: 'krivMetrics', bol: 'bolMetrics', vol: 'volMetrics', competitor: 'competitorMetrics' };
+        const typeLabels = { money: '₽', percent: '%', number: 'шт' };
+        const typeNames = { money: 'ДЕН', percent: '%', number: 'ШТ' };
+
+        // ===== ПЕРИОД =====
+        function getPeriodFromInputs() {
+            const month = parseInt(document.getElementById('periodMonth').value);
+            const from = document.getElementById('periodFrom').value;
+            const to = document.getElementById('periodTo').value;
+            return { month, from, to };
+        }
+
+        function getPeriodInfo() {
+            const period = getPeriodFromInputs();
+            const year = new Date().getFullYear();
+            const daysInMonth = new Date(year, period.month + 1, 0).getDate();
+            
+            let passedDays = daysInMonth; // по умолчанию весь месяц
+            if (period.from && period.to) {
+                const fromDate = new Date(period.from);
+                const toDate = new Date(period.to);
+                if (!isNaN(fromDate) && !isNaN(toDate) && toDate >= fromDate) {
+                    const diffTime = Math.abs(toDate - fromDate);
+                    passedDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                }
+            }
+            
+            const remainingDays = Math.max(0, daysInMonth - passedDays);
+            return {
+                month: period.month,
+                monthName: MONTH_NAMES[period.month],
+                year: year,
+                from: period.from,
+                to: period.to,
+                passedDays: passedDays,
+                daysInMonth: daysInMonth,
+                remainingDays: remainingDays
+            };
+        }
+
+        function updatePeriodSummary() {
+            const info = getPeriodInfo();
+            document.getElementById('psPassed').textContent = info.passedDays + ' дн.';
+            document.getElementById('psTotal').textContent = info.daysInMonth + ' дн.';
+            document.getElementById('psRemaining').textContent = info.remainingDays + ' дн.';
+            document.getElementById('psProgress').textContent = ((info.passedDays / info.daysInMonth) * 100).toFixed(0) + '%';
+        }
+
+        function onPeriodChange() {
+            updatePeriodSummary();
+            saveLocalData();
+        }
+
+        function setCurrentDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            const formatted = now.toLocaleDateString('ru-RU', options);
+            document.getElementById('currentDate').textContent = `📅 ${formatted.charAt(0).toUpperCase() + formatted.slice(1)}`;
+            
+            // Устанавливаем текущий месяц по умолчанию
+            const monthSelect = document.getElementById('periodMonth');
+            if (!monthSelect.value && monthSelect.value !== '0') {
+                monthSelect.value = now.getMonth();
+            }
+            
+            // Устанавливаем даты по умолчанию: с 1 числа по вчера
+            const fromInput = document.getElementById('periodFrom');
+            const toInput = document.getElementById('periodTo');
+            if (!fromInput.value) {
+                const year = now.getFullYear();
+                const month = now.getMonth();
+                fromInput.value = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+                const yesterday = new Date(now);
+                yesterday.setDate(now.getDate() - 1);
+                toInput.value = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+            }
+            updatePeriodSummary();
+        }
+
+        function formatValue(value, type) {
+            if (type === 'money') return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+            else if (type === 'percent') return value.toFixed(1) + '%';
+            else return new Intl.NumberFormat('ru-RU').format(value);
+        }
+        function getMetricLabel(section, metricId) {
+            const metric = metricsConfig[section].find(m => m.id === metricId);
+            return metric ? metric.label : metricId;
+        }
+        function calculateForecast(plan, fact, passedDays, daysInMonth) {
+            if (passedDays === 0 || plan === 0) return { forecast: 0, percentage: 0, gap: 0 };
+            const dailyRate = fact / passedDays;
+            const forecast = dailyRate * daysInMonth;
+            const percentage = (forecast / plan) * 100;
+            const gap = forecast - plan;
+            return { forecast, percentage, gap, dailyRate };
+        }
+
+        // Цветовая классификация
+        function getStatusClass(pct) {
+            if (pct >= 100) return 'cell-good';
+            if (pct >= 80) return 'cell-warn';
+            return 'cell-bad';
+        }
+        function getStatusLabel(pct) {
+            if (pct >= 100) return 'good';
+            if (pct >= 80) return 'warn';
+            return 'bad';
+        }
+
+        function renderMetrics() {
+            Object.keys(metricsConfig).forEach(section => {
+                const container = document.getElementById(sectionMap[section]);
+                if (!container) return;
+                container.innerHTML = '';
+                metricsConfig[section].forEach(metric => {
+                    const card = document.createElement('div');
+                    card.className = `metric-card type-${metric.type}`;
+                    const isCompetitor = section === 'competitor';
+                    card.innerHTML = `
+                        <div class="metric-label-row">
+                            <div class="metric-label">${metric.label}</div>
+                            <div class="metric-badge ${metric.type}">${typeNames[metric.type]}</div>
+                        </div>
+                        <div class="metric-inputs">
+                            ${!isCompetitor ? `
+                            <div class="metric-input-wrapper">
+                                <label>План</label>
+                                <div class="input-with-suffix">
+                                    <input type="number" id="${section}_${metric.id}_plan" placeholder="0" step="${metric.type === 'percent' ? '0.1' : '1'}" oninput="onDataChange()">
+                                    <span class="input-suffix ${metric.type}">${typeLabels[metric.type]}</span>
+                                </div>
+                            </div>` : ''}
+                            <div class="metric-input-wrapper">
+                                <label>Факт</label>
+                                <div class="input-with-suffix">
+                                    <input type="number" id="${section}_${metric.id}_fact" placeholder="0" step="${metric.type === 'percent' ? '0.1' : '1'}" oninput="onDataChange()">
+                                    <span class="input-suffix ${metric.type}">${typeLabels[metric.type]}</span>
+                                </div>
+                            </div>
+                        </div>`;
+                    container.appendChild(card);
+                });
+            });
+        }
+
+        let saveDebounce;
+        function onDataChange() {
+            clearTimeout(saveDebounce);
+            saveDebounce = setTimeout(() => { saveLocalData(); saveCloudData(); }, 800);
+        }
+
+        function clearAllData() {
+            if (confirm('Вы уверены, что хотите очистить все данные?')) {
+                Object.keys(localStorage).forEach(key => { if (key.startsWith('analytics_')) localStorage.removeItem(key); });
+                db.collection('users').doc(USER_ID).collection('analytics').doc('current').delete().catch(e => console.error(e));
+                renderMetrics();
+            }
+        }
+
+        function switchTab(tabName, btn) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            if (btn) btn.classList.add('active');
+        }
+
+        function getValue(id) {
+            const el = document.getElementById(id);
+            if (!el) return 0;
+            const value = parseFloat(el.value);
+            return isNaN(value) ? 0 : value;
+        }
+        function calculateDeviation(plan, fact) { if (plan === 0) return 0; return ((fact - plan) / plan) * 100; }
+        function collectData() {
+            const data = {};
+            Object.keys(metricsConfig).forEach(section => {
+                data[section] = {};
+                metricsConfig[section].forEach(metric => {
+                    data[section][metric.id] = { plan: getValue(`${section}_${metric.id}_plan`), fact: getValue(`${section}_${metric.id}_fact`), type: metric.type };
+                });
+            });
+            return data;
+        }
+
+        function analyzeData() {
+            const data = collectData();
+            const periodInfo = getPeriodInfo();
+            currentData = data;
+            currentPeriodInfo = periodInfo;
+            updateMainTable(data, periodInfo);
+            updateShiftTable(data);
+            updateBolTable(data);
+            updateVolTable(data);
+            updateEmployeeComparisonTable(data);
+            updateCompetitorTable(data);
+            createCharts(data);
+            generateRecommendations(data, periodInfo);
+            switchTab('analytics', document.querySelectorAll('.tab-btn')[1]);
+        }
+
+        function updateMainTable(data, periodInfo) {
+            const container = document.getElementById('tableContainer');
+            const metrics = [
+                { name: 'ВД общ.', data: data.general.vd_obsch },
+                { name: 'ВД Сервис', data: data.general.vd_service },
+                { name: 'ВД КР', data: data.general.vd_kr },
+                { name: '7+', data: data.general['7plus'] },
+                { name: 'ТО0', data: data.general.to0 },
+                { name: 'Тех. выдача', data: data.general.tech },
+                { name: 'ПТЗ', data: data.general.ptz },
+                { name: 'Н/Ч', data: data.general.nch }
+            ];
+            let html = `<table><thead><tr><th>Показатель</th><th>План</th><th>Факт (за ${periodInfo.passedDays} дн.)</th><th>% Выполнения</th><th>Не хватает</th><th>Прогноз</th><th>Прогноз %</th></tr></thead><tbody>`;
+            metrics.forEach(metric => {
+                const type = metric.data.type;
+                const currentPct = metric.data.plan > 0 ? (metric.data.fact / metric.data.plan) * 100 : 0;
+                const missing = metric.data.plan - metric.data.fact;
+                const forecast = calculateForecast(metric.data.plan, metric.data.fact, periodInfo.passedDays, periodInfo.daysInMonth);
+                const missingFormatted = type === 'money' ? formatValue(Math.max(0, missing), type) : (type === 'percent' ? Math.max(0, missing).toFixed(1) + ' п.п.' : Math.max(0, Math.round(missing)).toString());
+                const pctClass = getStatusClass(currentPct);
+                const forecastClass = getStatusClass(forecast.percentage);
+                html += `<tr>
+                    <td>${metric.name}</td>
+                    <td>${formatValue(metric.data.plan, type)}</td>
+                    <td>${formatValue(metric.data.fact, type)}</td>
+                    <td class="${pctClass}">${currentPct.toFixed(1)}%</td>
+                    <td class="${missing <= 0 ? 'cell-good' : 'cell-bad'}">${missing <= 0 ? '✓ Выполнено' : missingFormatted}</td>
+                    <td>${formatValue(forecast.forecast, type)}</td>
+                    <td class="${forecastClass}">${forecast.percentage.toFixed(1)}%</td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateShiftTable(data) {
+            const container = document.getElementById('shiftTableContainer');
+            const metrics = [
+                { id: 'vd_service', name: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', name: 'ВД КР', type: 'money' },
+                { id: '7plus', name: '7+', type: 'percent' },
+                { id: 'ptz_qty', name: 'ПТЗ кол-во', type: 'number' },
+                { id: 'ptz_money', name: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', name: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', name: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', name: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', name: 'ОЗЧ', type: 'percent' },
+                { id: 'reviews', name: 'Отзывы', type: 'number' }
+            ];
+            let html = `<table><thead><tr><th>Показатель</th><th>Жарков</th><th>Кривоносов</th><th>Разрыв</th><th>Лидер</th></tr></thead><tbody>`;
+            metrics.forEach(m => {
+                const zhar = data.zhar[m.id].fact;
+                const kriv = data.kriv[m.id].fact;
+                const diff = zhar - kriv;
+                const diffPct = Math.max(zhar, kriv) > 0 ? (Math.abs(diff) / Math.max(zhar, kriv)) * 100 : 0;
+                const leader = zhar > kriv ? 'Жарков' : kriv > zhar ? 'Кривоносов' : 'Ничья';
+                const diffFormatted = m.type === 'money' ? formatValue(Math.abs(diff), m.type) : (m.type === 'percent' ? Math.abs(diff).toFixed(1) + ' п.п.' : Math.abs(Math.round(diff)).toString());
+                html += `<tr><td>${m.name}</td><td>${formatValue(zhar, m.type)}</td><td>${formatValue(kriv, m.type)}</td><td class="${Math.abs(diffPct) > 15 ? 'negative' : 'positive'}">${diffFormatted} (${diffPct.toFixed(1)}%)</td><td class="${leader === 'Ничья' ? 'neutral' : 'positive'}">${leader}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateBolTable(data) {
+            const container = document.getElementById('bolTableContainer');
+            const metrics = metricsConfig.bol;
+            let html = `<table><thead><tr><th>Показатель</th><th>План</th><th>Факт</th><th>Отклонение</th><th>% Выполнения</th></tr></thead><tbody>`;
+            metrics.forEach(m => {
+                const plan = data.bol[m.id].plan;
+                const fact = data.bol[m.id].fact;
+                const deviation = fact - plan;
+                const pct = calculateDeviation(plan, fact);
+                const devFormatted = m.type === 'money' ? formatValue(deviation, m.type) : (m.type === 'percent' ? deviation.toFixed(1) + ' п.п.' : deviation.toFixed(1));
+                const pctClass = getStatusClass(pct);
+                html += `<tr>
+                    <td>${m.label}</td>
+                    <td>${formatValue(plan, m.type)}</td>
+                    <td>${formatValue(fact, m.type)}</td>
+                    <td class="${deviation >= 0 ? 'positive' : 'negative'}">${deviation >= 0 ? '+' : ''}${devFormatted}</td>
+                    <td class="${pctClass}">${pct.toFixed(1)}%</td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateVolTable(data) {
+            const container = document.getElementById('volTableContainer');
+            const metrics = metricsConfig.vol;
+            let html = `<table><thead><tr><th>Показатель</th><th>План</th><th>Факт</th><th>Отклонение</th><th>% Выполнения</th></tr></thead><tbody>`;
+            metrics.forEach(m => {
+                const plan = data.vol[m.id].plan;
+                const fact = data.vol[m.id].fact;
+                const deviation = fact - plan;
+                const pct = calculateDeviation(plan, fact);
+                const devFormatted = m.type === 'money' ? formatValue(deviation, m.type) : (m.type === 'percent' ? deviation.toFixed(1) + ' п.п.' : deviation.toFixed(1));
+                const pctClass = getStatusClass(pct);
+                html += `<tr>
+                    <td>${m.label}</td>
+                    <td>${formatValue(plan, m.type)}</td>
+                    <td>${formatValue(fact, m.type)}</td>
+                    <td class="${deviation >= 0 ? 'positive' : 'negative'}">${deviation >= 0 ? '+' : ''}${devFormatted}</td>
+                    <td class="${pctClass}">${pct.toFixed(1)}%</td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateEmployeeComparisonTable(data) {
+            const container = document.getElementById('employeeComparisonContainer');
+            const metrics = [
+                { id: 'vd_service', name: 'ВД Сервис', type: 'money' },
+                { id: 'vd_kr', name: 'ВД КР', type: 'money' },
+                { id: '7plus', name: '7+', type: 'percent' },
+                { id: 'ptz_qty', name: 'ПТЗ кол-во', type: 'number' },
+                { id: 'ptz_money', name: 'ПТЗ деньги', type: 'money' },
+                { id: 'nch', name: 'Н/Ч', type: 'number' },
+                { id: 'avg_nch', name: 'Ср. стоимость Н/Ч', type: 'money' },
+                { id: 'mshz', name: 'МШЗ КР', type: 'number' },
+                { id: 'ozch', name: 'ОЗЧ', type: 'percent' }
+            ];
+            let html = `<table><thead><tr><th>Показатель</th><th>Болунов Д.</th><th>Воложайкин В.</th><th>Разрыв</th><th>Лидер</th></tr></thead><tbody>`;
+            metrics.forEach(m => {
+                const bol = data.bol[m.id].fact;
+                const vol = data.vol[m.id].fact;
+                const diff = bol - vol;
+                const diffPct = Math.max(bol, vol) > 0 ? (Math.abs(diff) / Math.max(bol, vol)) * 100 : 0;
+                const leader = bol > vol ? 'Болунов' : vol > bol ? 'Воложайкин' : 'Ничья';
+                const diffFormatted = m.type === 'money' ? formatValue(Math.abs(diff), m.type) : (m.type === 'percent' ? Math.abs(diff).toFixed(1) + ' п.п.' : Math.abs(Math.round(diff)).toString());
+                html += `<tr>
+                    <td>${m.name}</td>
+                    <td>${formatValue(bol, m.type)}</td>
+                    <td>${formatValue(vol, m.type)}</td>
+                    <td class="${Math.abs(diffPct) > 20 ? 'negative' : 'positive'}">${diffFormatted} (${diffPct.toFixed(1)}%)</td>
+                    <td class="${leader === 'Ничья' ? 'neutral' : 'positive'}">${leader}</td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateCompetitorTable(data) {
+            const container = document.getElementById('competitorTableContainer');
+            const competitorFact = data.competitor.vd_service.fact;
+            const ourFact = data.general.vd_service.fact;
+            const ourPlan = data.general.vd_service.plan;
+            const gap = ourFact - competitorFact;
+            const gapPct = competitorFact > 0 ? (gap / competitorFact) * 100 : 0;
+            const ourExecution = ourPlan > 0 ? (ourFact / ourPlan) * 100 : 0;
+            let html = `<table><thead><tr><th>Метрика</th><th>Мы (Теплый Стан)</th><th>Конкурент (Краснодар ГК)</th><th>Разрыв</th><th>Анализ</th></tr></thead><tbody>`;
+            html += `<tr><td>ВД Сервис (факт)</td><td>${formatValue(ourFact, 'money')}</td><td>${formatValue(competitorFact, 'money')}</td><td class="${gap >= 0 ? 'positive' : 'negative'}">${gap >= 0 ? '+' : ''}${formatValue(gap, 'money')} (${gapPct.toFixed(1)}%)</td><td>${gap >= 0 ? '✅ Мы впереди' : '⚠️ Отстаём от конкурента'}</td></tr>
+            <tr><td>Наш план ВД Сервис</td><td>${formatValue(ourPlan, 'money')}</td><td>—</td><td>—</td><td>Наше выполнение: <b class="${ourExecution >= 100 ? 'positive' : ourExecution >= 80 ? 'neutral' : 'negative'}">${ourExecution.toFixed(1)}%</b></td></tr>
+            <tr><td>Разрыв до конкурента</td><td colspan="2" style="text-align: center;"><b class="${gap >= 0 ? 'positive' : 'negative'}" style="font-size: 18px;">${gap >= 0 ? 'Мы опережаем на ' + formatValue(gap, 'money') : 'Нам нужно добавить ' + formatValue(Math.abs(gap), 'money')}</b></td><td colspan="2" style="text-align: center;">${gap < 0 ? `Необходимо увеличить результат на ${formatValue(Math.abs(gap), 'money')} чтобы догнать конкурента` : 'Отличная позиция! Удерживаем лидерство'}</td></tr>`;
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function createCharts(data) {
+            const chartsGrid = document.getElementById('chartsGrid');
+            chartsGrid.innerHTML = '';
+            Object.values(chartInstances).forEach(c => c.destroy());
+            chartInstances = {};
+
+            const cards = [
+                { id: 'shiftComparisonChart', title: '📈 Сравнение Смен' },
+                { id: 'individualChart', title: '👥 Индивидуальные Показатели' },
+                { id: 'planExecutionChart', title: '📊 Выполнение Плана' },
+                { id: 'deviationChart', title: '📉 Отклонения от Плана' },
+                { id: 'competitorChart', title: '🏆 Мы vs Конкурент' }
+            ];
+            cards.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'chart-container';
+                card.onclick = () => openChartModal(c.id, c.title);
+                card.innerHTML = `<h3>${c.title}</h3><canvas id="${c.id}"></canvas>`;
+                chartsGrid.appendChild(card);
+            });
+
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { labels: { color: '#94a3b8' } } },
+                scales: {
+                    y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255, 255, 255, 0.05)' } },
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255, 255, 255, 0.05)' } }
+                }
+            };
+
+            chartInstances.shift = new Chart(document.getElementById('shiftComparisonChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['ВД Сервис', 'ВД КР', '7+', 'ПТЗ кол-во'],
+                    datasets: [
+                        { label: 'Жарков', data: [data.zhar.vd_service.fact, data.zhar.vd_kr.fact, data.zhar['7plus'].fact, data.zhar.ptz_qty.fact], backgroundColor: 'rgba(99, 102, 241, 0.8)', borderColor: 'rgba(99, 102, 241, 1)', borderWidth: 2, borderRadius: 6 },
+                        { label: 'Кривоносов', data: [data.kriv.vd_service.fact, data.kriv.vd_kr.fact, data.kriv['7plus'].fact, data.kriv.ptz_qty.fact], backgroundColor: 'rgba(245, 158, 11, 0.8)', borderColor: 'rgba(245, 158, 11, 1)', borderWidth: 2, borderRadius: 6 }
+                    ]
+                },
+                options: commonOptions
+            });
+
+            chartInstances.individual = new Chart(document.getElementById('individualChart').getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: ['ВД Сервис', 'ВД КР', '7+', 'ПТЗ', 'Н/Ч'],
+                    datasets: [
+                        { label: 'Болунов Д.', data: [data.bol.vd_service.fact, data.bol.vd_kr.fact, data.bol['7plus'].fact, data.bol.ptz_qty.fact, data.bol.nch.fact], backgroundColor: 'rgba(16, 185, 129, 0.2)', borderColor: 'rgba(16, 185, 129, 1)', borderWidth: 2, pointBackgroundColor: 'rgba(16, 185, 129, 1)' },
+                        { label: 'Воложайкин В.', data: [data.vol.vd_service.fact, data.vol.vd_kr.fact, data.vol['7plus'].fact, data.vol.ptz_qty.fact, data.vol.nch.fact], backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: 'rgba(239, 68, 68, 1)', borderWidth: 2, pointBackgroundColor: 'rgba(239, 68, 68, 1)' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#94a3b8' } } }, scales: { r: { ticks: { color: '#94a3b8', backdropColor: 'transparent' }, grid: { color: 'rgba(255, 255, 255, 0.08)' }, pointLabels: { color: '#94a3b8' } } } }
+            });
+
+            const planLabels = metricsConfig.general.map(m => m.label);
+            const planData = metricsConfig.general.map(m => { const metric = data.general[m.id]; return metric.plan > 0 ? (metric.fact / metric.plan) * 100 : 0; });
+            chartInstances.plan = new Chart(document.getElementById('planExecutionChart').getContext('2d'), {
+                type: 'line',
+                data: { labels: planLabels, datasets: [{ label: '% Выполнения', data: planData, backgroundColor: 'rgba(99, 102, 241, 0.15)', borderColor: 'rgba(99, 102, 241, 1)', borderWidth: 2.5, fill: true, tension: 0.4, pointBackgroundColor: 'rgba(99, 102, 241, 1)', pointRadius: 5 }] },
+                options: { ...commonOptions, scales: { ...commonOptions.scales, x: { ...commonOptions.scales.x, ticks: { color: '#94a3b8', maxRotation: 45 } } } }
+            });
+
+            const devData = metricsConfig.general.map(m => { const metric = data.general[m.id]; return metric.plan > 0 ? ((metric.fact - metric.plan) / metric.plan) * 100 : 0; });
+            chartInstances.deviation = new Chart(document.getElementById('deviationChart').getContext('2d'), {
+                type: 'bar',
+                data: { labels: planLabels, datasets: [{ label: 'Отклонение %', data: devData, backgroundColor: devData.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(239, 68, 68, 0.7)'), borderColor: devData.map(v => v >= 0 ? 'rgba(16, 185, 129, 1)' : 'rgba(239, 68, 68, 1)'), borderWidth: 2, borderRadius: 6 }] },
+                options: { ...commonOptions, scales: { ...commonOptions.scales, x: { ...commonOptions.scales.x, ticks: { color: '#94a3b8', maxRotation: 45 } } } }
+            });
+
+            chartInstances.competitor = new Chart(document.getElementById('competitorChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['ВД Сервис'],
+                    datasets: [
+                        { label: 'Мы (Теплый Стан)', data: [data.general.vd_service.fact], backgroundColor: 'rgba(99, 102, 241, 0.8)', borderColor: 'rgba(99, 102, 241, 1)', borderWidth: 2, borderRadius: 6 },
+                        { label: 'Конкурент (Краснодар ГК)', data: [data.competitor.vd_service.fact], backgroundColor: 'rgba(236, 72, 153, 0.8)', borderColor: 'rgba(236, 72, 153, 1)', borderWidth: 2, borderRadius: 6 }
+                    ]
+                },
+                options: commonOptions
+            });
+        }
+
+        function generateRecommendations(data, periodInfo) {
+            const recommendations = { critical: [], warning: [], success: [], info: [], employees: [] };
+            
+            Object.entries(data.general).forEach(([key, metric]) => {
+                const label = getMetricLabel('general', key);
+                const type = metric.type;
+                const forecast = calculateForecast(metric.plan, metric.fact, periodInfo.passedDays, periodInfo.daysInMonth);
+                const currentPercentage = metric.plan > 0 ? (metric.fact / metric.plan) * 100 : 0;
+                if (forecast.percentage < 80) {
+                    const dailyNeeded = periodInfo.remainingDays > 0 ? (metric.plan - metric.fact) / periodInfo.remainingDays : 0;
+                    recommendations.critical.push({
+                        title: `${label} - критическое отставание в прогнозе`,
+                        body: `Период: ${periodInfo.from} — ${periodInfo.to} (${periodInfo.passedDays} дн. из ${periodInfo.daysInMonth}). Текущий прогресс: ${currentPercentage.toFixed(1)}% от плана. Прогноз на конец месяца: ${forecast.percentage.toFixed(1)}% (${formatValue(forecast.forecast, type)}). Разрыв с планом: ${formatValue(Math.abs(forecast.gap), type)}.`,
+                        action: `Осталось ${periodInfo.remainingDays} дн. Для выполнения плана необходимо ежедневно достигать ${formatValue(dailyNeeded, type)}. Срочно усилить работу по данному направлению.`,
+                        tag: 'critical'
+                    });
+                } else if (forecast.percentage < 95) {
+                    const dailyNeeded = periodInfo.remainingDays > 0 ? (metric.plan - metric.fact) / periodInfo.remainingDays : 0;
+                    recommendations.warning.push({
+                        title: `${label} - риск невыполнения плана`,
+                        body: `Период: ${periodInfo.passedDays} дн. из ${periodInfo.daysInMonth}. Текущий прогресс: ${currentPercentage.toFixed(1)}%. Прогноз: ${forecast.percentage.toFixed(1)}% (${formatValue(forecast.forecast, type)}).`,
+                        action: `Осталось ${periodInfo.remainingDays} дн. Увеличить ежедневный результат на ${formatValue(Math.max(0, dailyNeeded - (metric.fact / Math.max(1, periodInfo.passedDays))), type)} для выхода на план.`,
+                        tag: 'warning'
+                    });
+                } else if (forecast.percentage >= 110) {
+                    recommendations.success.push({
+                        title: `${label} - превышение плана`,
+                        body: `Прогноз на конец месяца: ${forecast.percentage.toFixed(1)}% (${formatValue(forecast.forecast, type)}). Отличный темп!`,
+                        action: 'Продолжать работу в текущем режиме. Применить лучшие практики в других направлениях.',
+                        tag: 'success'
+                    });
+                }
+            });
+
+            const competitorFact = data.competitor.vd_service.fact;
+            const ourFact = data.general.vd_service.fact;
+            const gap = ourFact - competitorFact;
+            if (competitorFact > 0 && ourFact > 0) {
+                if (gap < 0) {
+                    recommendations.critical.push({
+                        title: 'Отставание от конкурента (Краснодар ГК)',
+                        body: `Наш ВД Сервис: ${formatValue(ourFact, 'money')}. Конкурент: ${formatValue(competitorFact, 'money')}. Разрыв: ${formatValue(Math.abs(gap), 'money')} (${(Math.abs(gap)/competitorFact*100).toFixed(1)}%).`,
+                        action: `Необходимо увеличить ВД Сервис на ${formatValue(Math.abs(gap), 'money')} чтобы догнать конкурента. Проанализировать их методы работы и усилить продажи.`,
+                        tag: 'critical'
+                    });
+                } else {
+                    recommendations.success.push({
+                        title: 'Опережение конкурента (Краснодар ГК)',
+                        body: `Мы опережаем конкурента на ${formatValue(gap, 'money')} (${(gap/competitorFact*100).toFixed(1)}%).`,
+                        action: 'Удерживать лидерство. Зафиксировать успешные практики.',
+                        tag: 'success'
+                    });
+                }
+            }
+
+            const zharTotal = data.zhar.vd_service.fact + data.zhar.vd_kr.fact;
+            const krivTotal = data.kriv.vd_service.fact + data.kriv.vd_kr.fact;
+            if (zharTotal > 0 && krivTotal > 0) {
+                const diff = Math.abs(zharTotal - krivTotal);
+                const avg = (zharTotal + krivTotal) / 2;
+                if (diff > avg * 0.2) {
+                    const leader = zharTotal > krivTotal ? 'Жарков' : 'Кривоносов';
+                    const laggard = zharTotal > krivTotal ? 'Кривоносов' : 'Жарков';
+                    recommendations.warning.push({
+                        title: `Разрыв между сменами: ${leader} vs ${laggard}`,
+                        body: `Смена ${leader} показывает результат на ${((diff / avg) * 100).toFixed(0)}% выше.`,
+                        action: `Провести анализ лучших практик смены ${leader} и организовать обмен опытом.`,
+                        tag: 'warning'
+                    });
+                }
+            }
+
+            const bolMetrics = metricsConfig.bol;
+            const volMetrics = metricsConfig.vol;
+            
+            let bolCritical = 0, bolWarning = 0, bolSuccess = 0;
+            let volCritical = 0, volWarning = 0, volSuccess = 0;
+            const bolIssues = [], volIssues = [];
+            const bolActions = [], volActions = [];
+
+            bolMetrics.forEach(m => {
+                const plan = data.bol[m.id].plan;
+                const fact = data.bol[m.id].fact;
+                const forecast = calculateForecast(plan, fact, periodInfo.passedDays, periodInfo.daysInMonth);
+                if (forecast.percentage < 80) {
+                    bolCritical++;
+                    bolIssues.push(`${m.label}: прогноз ${forecast.percentage.toFixed(0)}% (план ${formatValue(plan, m.type)}, факт ${formatValue(fact, m.type)})`);
+                    const daily = periodInfo.remainingDays > 0 ? (plan - fact) / periodInfo.remainingDays : 0;
+                    bolActions.push(`Ежедневно выполнять по ${m.label}: ${formatValue(daily, m.type)} (осталось ${periodInfo.remainingDays} дн.)`);
+                } else if (forecast.percentage < 95) {
+                    bolWarning++;
+                    bolIssues.push(`${m.label}: риск невыполнения (прогноз ${forecast.percentage.toFixed(0)}%)`);
+                } else if (forecast.percentage >= 110) {
+                    bolSuccess++;
+                }
+            });
+
+            volMetrics.forEach(m => {
+                const plan = data.vol[m.id].plan;
+                const fact = data.vol[m.id].fact;
+                const forecast = calculateForecast(plan, fact, periodInfo.passedDays, periodInfo.daysInMonth);
+                if (forecast.percentage < 80) {
+                    volCritical++;
+                    volIssues.push(`${m.label}: прогноз ${forecast.percentage.toFixed(0)}% (план ${formatValue(plan, m.type)}, факт ${formatValue(fact, m.type)})`);
+                    const daily = periodInfo.remainingDays > 0 ? (plan - fact) / periodInfo.remainingDays : 0;
+                    volActions.push(`Ежедневно выполнять по ${m.label}: ${formatValue(daily, m.type)} (осталось ${periodInfo.remainingDays} дн.)`);
+                } else if (forecast.percentage < 95) {
+                    volWarning++;
+                    volIssues.push(`${m.label}: риск невыполнения (прогноз ${forecast.percentage.toFixed(0)}%)`);
+                } else if (forecast.percentage >= 110) {
+                    volSuccess++;
+                }
+            });
+
+            if (bolCritical > 0 || bolWarning > 0) {
+                recommendations.employees.push({
+                    name: 'Болунов Данил',
+                    critical: bolCritical,
+                    warning: bolWarning,
+                    success: bolSuccess,
+                    issues: bolIssues,
+                    actions: bolActions,
+                    tag: bolCritical > 0 ? 'critical' : 'warning'
+                });
+            }
+            if (volCritical > 0 || volWarning > 0) {
+                recommendations.employees.push({
+                    name: 'Воложайкин Валерий',
+                    critical: volCritical,
+                    warning: volWarning,
+                    success: volSuccess,
+                    issues: volIssues,
+                    actions: volActions,
+                    tag: volCritical > 0 ? 'critical' : 'warning'
+                });
+            }
+
+            if (recommendations.critical.length > 0) {
+                recommendations.info.unshift({
+                    title: 'Общая ситуация: требует внимания',
+                    body: `Период анализа: ${periodInfo.from} — ${periodInfo.to} (${periodInfo.passedDays} из ${periodInfo.daysInMonth} дней). Выявлено ${recommendations.critical.length} критических отставаний и ${recommendations.warning.length} зон риска. Осталось ${periodInfo.remainingDays} дней для корректировки.`,
+                    action: 'Провести оперативное совещание, расставить приоритеты по критическим показателям.',
+                    tag: 'info'
+                });
+            }
+
+            const recList = document.getElementById('recommendationsList');
+            const hasAny = recommendations.critical.length > 0 || recommendations.warning.length > 0 || recommendations.success.length > 0 || recommendations.info.length > 0 || recommendations.employees.length > 0;
+            if (!hasAny) {
+                recList.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📊</div><p>Нет значимых отклонений.</p></div>';
+                return;
+            }
+            let html = '';
+            const renderCategory = (items, cls, icon, title) => {
+                if (items.length === 0) return '';
+                let s = `<div class="rec-category"><div class="rec-category-title ${cls}"><span>${icon}</span> ${title} (${items.length})</div>`;
+                items.forEach(rec => {
+                    s += `<div class="recommendation-item ${rec.tag}">
+                        <div class="rec-header"><h4>${rec.title}</h4><span class="rec-tag ${rec.tag}">${rec.tag === 'critical' ? 'Срочно' : rec.tag === 'warning' ? 'Внимание' : rec.tag === 'success' ? 'Отлично' : 'Инфо'}</span></div>
+                        <div class="rec-body">${rec.body}</div>
+                        <div class="rec-action">${rec.action}</div>
+                    </div>`;
+                });
+                return s + '</div>';
+            };
+            html += renderCategory(recommendations.critical, 'critical', '🚨', 'Критические показатели');
+            html += renderCategory(recommendations.warning, 'warning', '⚠️', 'Зоны риска');
+            html += renderCategory(recommendations.success, 'success', '✅', 'Позитивные результаты');
+            html += renderCategory(recommendations.info, 'info', 'ℹ️', 'Общая информация');
+            
+            if (recommendations.employees.length > 0) {
+                html += `<div class="rec-category"><div class="rec-category-title employee"><span>👤</span> Анализ по сотрудникам (${recommendations.employees.length})</div>`;
+                recommendations.employees.forEach(emp => {
+                    const issuesHtml = emp.issues.length > 0 ? emp.issues.map(i => `<li>${i}</li>`).join('') : '<li>Критических проблем не выявлено</li>';
+                    const actionsHtml = emp.actions.length > 0 ? emp.actions.map(a => `<li>${a}</li>`).join('') : '<li>Продолжать работу в текущем режиме</li>';
+                    html += `<div class="recommendation-item employee">
+                        <div class="rec-header">
+                            <h4>${emp.name}</h4>
+                            <span class="rec-tag ${emp.tag}">${emp.critical > 0 ? emp.critical + ' крит.' : ''}${emp.critical > 0 && emp.warning > 0 ? ', ' : ''}${emp.warning > 0 ? emp.warning + ' риск' : ''}${emp.success > 0 ? ', ' + emp.success + ' успех' : ''}</span>
+                        </div>
+                        <div class="rec-body">
+                            <b style="color: var(--danger);">Проблемные зоны:</b>
+                            <ul style="margin: 8px 0 12px 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.6;">${issuesHtml}</ul>
+                            <b style="color: var(--success);">План действий (на ${periodInfo.remainingDays} оставшихся дней):</b>
+                            <ul style="margin: 8px 0 0 20px; color: var(--text-primary); font-size: 13px; line-height: 1.6;">${actionsHtml}</ul>
+                        </div>
+                    </div>`;
+                });
+                html += '</div>';
+            }
+            
+            recList.innerHTML = html;
+            currentRecommendations = recommendations;
+        }
+
+        function openChartModal(chartId, title) {
+            const sourceCanvas = document.getElementById(chartId);
+            if (!sourceCanvas) return;
+            document.getElementById('chartModalTitle').textContent = title;
+            const modal = document.getElementById('chartModal');
+            modal.classList.add('active');
+            
+            setTimeout(() => {
+                const modalCanvas = document.getElementById('chartModalCanvas');
+                const ctx = modalCanvas.getContext('2d');
+                modalCanvas.width = sourceCanvas.width;
+                modalCanvas.height = sourceCanvas.height;
+                ctx.drawImage(sourceCanvas, 0, 0);
+            }, 100);
+        }
+        function closeChartModal(e) { if (e.target.id === 'chartModal') document.getElementById('chartModal').classList.remove('active'); }
+        function closeChartModalDirect() { document.getElementById('chartModal').classList.remove('active'); }
+
+        async function downloadPDF() {
+            if (!currentData || !currentRecommendations) { alert('Сначала проведите анализ данных'); return; }
+            
+            const btn = document.getElementById('pdfBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> Формирование отчёта...';
+            
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                const pageWidth = 210;
+                const pageHeight = 297;
+                const margin = 15;
+                let y = margin;
+                
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('ru-RU');
+                
+                doc.setFillColor(99, 102, 241);
+                doc.rect(0, 0, pageWidth, 35, 'F');
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(20);
+                doc.setFont(undefined, 'bold');
+                doc.text('Аналитика Сервиса Теплый Стан', pageWidth / 2, 18, { align: 'center' });
+                doc.setFontSize(11);
+                doc.setFont(undefined, 'normal');
+                doc.text(`Отчет от ${dateStr}`, pageWidth / 2, 27, { align: 'center' });
+                
+                y = 45;
+                doc.setTextColor(30, 30, 30);
+                
+                doc.setFontSize(10);
+                doc.setTextColor(100, 100, 100);
+                doc.text(`Период: ${currentPeriodInfo.from} — ${currentPeriodInfo.to} | Пройдено: ${currentPeriodInfo.passedDays} из ${currentPeriodInfo.daysInMonth} дн. | Осталось: ${currentPeriodInfo.remainingDays} дн. | Прогресс: ${((currentPeriodInfo.passedDays / currentPeriodInfo.daysInMonth) * 100).toFixed(0)}%`, margin, y);
+                y += 8;
+                
+                const chartIds = ['shiftComparisonChart', 'individualChart', 'planExecutionChart', 'deviationChart', 'competitorChart'];
+                const chartTitles = ['Сравнение Смен', 'Индивидуальные Показатели', 'Выполнение Плана', 'Отклонения от Плана', 'Мы vs Конкурент'];
+                const chartImages = [];
+                
+                for (let i = 0; i < chartIds.length; i++) {
+                    const canvas = document.getElementById(chartIds[i]);
+                    if (canvas) {
+                        try {
+                            const imgData = canvas.toDataURL('image/png');
+                            chartImages.push({ title: chartTitles[i], img: imgData, width: canvas.width, height: canvas.height });
+                        } catch(e) { console.warn('Chart capture failed:', e); }
+                    }
+                }
+                
+                doc.setFontSize(13);
+                doc.setTextColor(30, 30, 30);
+                doc.setFont(undefined, 'bold');
+                doc.text(`1. План/Факт/Прогноз (данные за ${currentPeriodInfo.passedDays} дн.)`, margin, y);
+                y += 5;
+                
+                const mainRows = [];
+                const mainRowStyles = [];
+                const metrics = [
+                    { name: 'ВД общ.', data: currentData.general.vd_obsch },
+                    { name: 'ВД Сервис', data: currentData.general.vd_service },
+                    { name: 'ВД КР', data: currentData.general.vd_kr },
+                    { name: '7+', data: currentData.general['7plus'] },
+                    { name: 'ТО0', data: currentData.general.to0 },
+                    { name: 'Тех. выдача', data: currentData.general.tech },
+                    { name: 'ПТЗ', data: currentData.general.ptz },
+                    { name: 'Н/Ч', data: currentData.general.nch }
+                ];
+                metrics.forEach(m => {
+                    const type = m.data.type;
+                    const currentPct = m.data.plan > 0 ? (m.data.fact / m.data.plan) * 100 : 0;
+                    const missing = m.data.plan - m.data.fact;
+                    const forecast = calculateForecast(m.data.plan, m.data.fact, currentPeriodInfo.passedDays, currentPeriodInfo.daysInMonth);
+                    const status = getStatusLabel(currentPct);
+                    mainRows.push([
+                        m.name,
+                        formatValue(m.data.plan, type),
+                        formatValue(m.data.fact, type),
+                        currentPct.toFixed(1) + '%',
+                        missing <= 0 ? 'Выполнено' : formatValue(Math.max(0, missing), type),
+                        formatValue(forecast.forecast, type),
+                        forecast.percentage.toFixed(1) + '%'
+                    ]);
+                    mainRowStyles.push(status);
+                });
+                doc.autoTable({
+                    startY: y,
+                    head: [['Показатель', 'План', 'Факт', '% Вып.', 'Не хватает', 'Прогноз', 'Прогноз %']],
+                    body: mainRows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [99, 102, 241], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 7 },
+                    styles: { cellPadding: 2, overflow: 'linebreak' },
+                    margin: { left: margin, right: margin },
+                    didParseCell: function(data) {
+                        if (data.section === 'body' && data.column.index === 3) {
+                            const status = mainRowStyles[data.row.index];
+                            if (status === 'good') { data.cell.styles.fillColor = [16, 185, 129]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'warn') { data.cell.styles.fillColor = [245, 158, 11]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'bad') { data.cell.styles.fillColor = [239, 68, 68]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                        }
+                        if (data.section === 'body' && data.column.index === 6) {
+                            const forecastPct = parseFloat(mainRows[data.row.index][6]);
+                            const status = getStatusLabel(forecastPct);
+                            if (status === 'good') { data.cell.styles.fillColor = [16, 185, 129]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'warn') { data.cell.styles.fillColor = [245, 158, 11]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'bad') { data.cell.styles.fillColor = [239, 68, 68]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                        }
+                    }
+                });
+                y = doc.lastAutoTable.finalY + 8;
+                
+                if (y > pageHeight - 40) { doc.addPage(); y = margin; }
+                doc.setFontSize(13);
+                doc.setFont(undefined, 'bold');
+                doc.text('2. Сравнение с конкурентом (Краснодар ГК)', margin, y);
+                y += 5;
+                const compFact = currentData.competitor.vd_service.fact;
+                const ourFact = currentData.general.vd_service.fact;
+                const gap = ourFact - compFact;
+                doc.autoTable({
+                    startY: y,
+                    head: [['Метрика', 'Мы (Теплый Стан)', 'Конкурент', 'Разрыв']],
+                    body: [
+                        ['ВД Сервис (факт)', formatValue(ourFact, 'money'), formatValue(compFact, 'money'), (gap >= 0 ? '+' : '') + formatValue(gap, 'money')],
+                        ['Наш план', formatValue(currentData.general.vd_service.plan, 'money'), '—', '—']
+                    ],
+                    theme: 'grid',
+                    headStyles: { fillColor: [236, 72, 153], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 8 },
+                    margin: { left: margin, right: margin }
+                });
+                y = doc.lastAutoTable.finalY + 8;
+                
+                if (y > pageHeight - 60) { doc.addPage(); y = margin; }
+                doc.setFontSize(13);
+                doc.setFont(undefined, 'bold');
+                doc.text('3. Индивидуальные показатели сотрудников', margin, y);
+                y += 5;
+                
+                const bolRows = metricsConfig.bol.map(m => {
+                    const plan = currentData.bol[m.id].plan;
+                    const fact = currentData.bol[m.id].fact;
+                    const pct = calculateDeviation(plan, fact);
+                    return [m.label, formatValue(plan, m.type), formatValue(fact, m.type), (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'];
+                });
+                doc.autoTable({
+                    startY: y,
+                    head: [['Показатель', 'План', 'Факт', '% Выполнения']],
+                    body: bolRows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 7 },
+                    margin: { left: margin, right: margin },
+                    didParseCell: function(data) {
+                        if (data.section === 'body' && data.column.index === 3) {
+                            const pct = parseFloat(bolRows[data.row.index][3]);
+                            const status = getStatusLabel(pct);
+                            if (status === 'good') { data.cell.styles.fillColor = [16, 185, 129]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'warn') { data.cell.styles.fillColor = [245, 158, 11]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'bad') { data.cell.styles.fillColor = [239, 68, 68]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                        }
+                    }
+                });
+                y = doc.lastAutoTable.finalY + 3;
+                doc.setFontSize(9);
+                doc.setFont(undefined, 'bold');
+                doc.text('Болунов Данил', margin, y);
+                y += 5;
+                
+                const volRows = metricsConfig.vol.map(m => {
+                    const plan = currentData.vol[m.id].plan;
+                    const fact = currentData.vol[m.id].fact;
+                    const pct = calculateDeviation(plan, fact);
+                    return [m.label, formatValue(plan, m.type), formatValue(fact, m.type), (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%'];
+                });
+                doc.autoTable({
+                    startY: y,
+                    head: [['Показатель', 'План', 'Факт', '% Выполнения']],
+                    body: volRows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [239, 68, 68], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 7 },
+                    margin: { left: margin, right: margin },
+                    didParseCell: function(data) {
+                        if (data.section === 'body' && data.column.index === 3) {
+                            const pct = parseFloat(volRows[data.row.index][3]);
+                            const status = getStatusLabel(pct);
+                            if (status === 'good') { data.cell.styles.fillColor = [16, 185, 129]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'warn') { data.cell.styles.fillColor = [245, 158, 11]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                            else if (status === 'bad') { data.cell.styles.fillColor = [239, 68, 68]; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontStyle = 'bold'; }
+                        }
+                    }
+                });
+                y = doc.lastAutoTable.finalY + 3;
+                doc.setFontSize(9);
+                doc.setFont(undefined, 'bold');
+                doc.text('Воложайкин Валерий', margin, y);
+                y = doc.lastAutoTable.finalY + 8;
+                
+                if (y > pageHeight - 60) { doc.addPage(); y = margin; }
+                doc.setFontSize(12);
+                doc.setFont(undefined, 'bold');
+                doc.text('4. Сравнение сотрудников: Болунов vs Воложайкин', margin, y);
+                y += 5;
+                const empCompareRows = [
+                    { id: 'vd_service', name: 'ВД Сервис', type: 'money' },
+                    { id: 'vd_kr', name: 'ВД КР', type: 'money' },
+                    { id: '7plus', name: '7+', type: 'percent' },
+                    { id: 'ptz_qty', name: 'ПТЗ кол-во', type: 'number' },
+                    { id: 'ptz_money', name: 'ПТЗ деньги', type: 'money' },
+                    { id: 'nch', name: 'Н/Ч', type: 'number' },
+                    { id: 'avg_nch', name: 'Ср. стоимость Н/Ч', type: 'money' },
+                    { id: 'mshz', name: 'МШЗ КР', type: 'number' },
+                    { id: 'ozch', name: 'ОЗЧ', type: 'percent' }
+                ].map(m => {
+                    const bol = currentData.bol[m.id].fact;
+                    const vol = currentData.vol[m.id].fact;
+                    const diff = bol - vol;
+                    const diffPct = Math.max(bol, vol) > 0 ? (Math.abs(diff) / Math.max(bol, vol)) * 100 : 0;
+                    const leader = bol > vol ? 'Болунов' : vol > bol ? 'Воложайкин' : 'Ничья';
+                    const diffFormatted = m.type === 'money' ? formatValue(Math.abs(diff), m.type) : (m.type === 'percent' ? Math.abs(diff).toFixed(1) + ' п.п.' : Math.abs(Math.round(diff)).toString());
+                    return [m.name, formatValue(bol, m.type), formatValue(vol, m.type), diffFormatted + ' (' + diffPct.toFixed(1) + '%)', leader];
+                });
+                doc.autoTable({
+                    startY: y,
+                    head: [['Показатель', 'Болунов', 'Воложайкин', 'Разрыв', 'Лидер']],
+                    body: empCompareRows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [236, 72, 153], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                    bodyStyles: { fontSize: 7 },
+                    margin: { left: margin, right: margin }
+                });
+                y = doc.lastAutoTable.finalY + 8;
+                
+                doc.addPage();
+                y = margin;
+                doc.setFontSize(14);
+                doc.setFont(undefined, 'bold');
+                doc.setTextColor(30, 30, 30);
+                doc.text('5. Графики и визуализация', margin, y);
+                y += 8;
+                
+                for (let i = 0; i < chartImages.length; i++) {
+                    const chart = chartImages[i];
+                    if (y > pageHeight - 70) { doc.addPage(); y = margin; }
+                    doc.setFontSize(11);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(chart.title, margin, y);
+                    y += 4;
+                    const imgWidth = pageWidth - margin * 2;
+                    const imgHeight = (chart.height / chart.width) * imgWidth;
+                    const maxImgHeight = 80;
+                    const finalHeight = Math.min(imgHeight, maxImgHeight);
+                    doc.addImage(chart.img, 'PNG', margin, y, imgWidth, finalHeight);
+                    y += finalHeight + 8;
+                }
+                
+                doc.addPage();
+                y = margin;
+                doc.setFontSize(14);
+                doc.setFont(undefined, 'bold');
+                doc.text('6. Рекомендации и план действий', margin, y);
+                y += 8;
+                
+                const recs = currentRecommendations;
+                const allRecs = [
+                    ...recs.critical.map(r => ({ ...r, cat: 'КРИТИЧНО', color: [239, 68, 68] })),
+                    ...recs.warning.map(r => ({ ...r, cat: 'ВНИМАНИЕ', color: [245, 158, 11] })),
+                    ...recs.success.map(r => ({ ...r, cat: 'УСПЕХ', color: [16, 185, 129] })),
+                    ...recs.info.map(r => ({ ...r, cat: 'ИНФО', color: [99, 102, 241] }))
+                ];
+                
+                if (allRecs.length > 0) {
+                    const recRows = allRecs.map(r => [r.cat, r.title, r.action]);
+                    doc.autoTable({
+                        startY: y,
+                        head: [['Приоритет', 'Показатель', 'Действие']],
+                        body: recRows,
+                        theme: 'grid',
+                        headStyles: { fillColor: [30, 30, 30], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+                        bodyStyles: { fontSize: 7 },
+                        styles: { cellPadding: 2, overflow: 'linebreak' },
+                        margin: { left: margin, right: margin }
+                    });
+                    y = doc.lastAutoTable.finalY + 8;
+                }
+                
+                if (recs.employees && recs.employees.length > 0) {
+                    if (y > pageHeight - 60) { doc.addPage(); y = margin; }
+                    doc.setFontSize(12);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(`7. Анализ по сотрудникам (осталось ${currentPeriodInfo.remainingDays} дн.)`, margin, y);
+                    y += 6;
+                    
+                    recs.employees.forEach(emp => {
+                        if (y > pageHeight - 40) { doc.addPage(); y = margin; }
+                        doc.setFontSize(10);
+                        doc.setFont(undefined, 'bold');
+                        doc.setTextColor(236, 72, 153);
+                        doc.text(emp.name, margin, y);
+                        y += 5;
+                        doc.setTextColor(30, 30, 30);
+                        doc.setFont(undefined, 'normal');
+                        doc.setFontSize(8);
+                        if (emp.issues.length > 0) {
+                            doc.text('Проблемные зоны:', margin, y);
+                            y += 4;
+                            emp.issues.forEach(issue => {
+                                if (y > pageHeight - 15) { doc.addPage(); y = margin; }
+                                const splitText = doc.splitTextToSize('• ' + issue, pageWidth - margin * 2 - 5);
+                                doc.text(splitText, margin + 2, y);
+                                y += splitText.length * 3.5 + 1;
+                            });
+                        }
+                        if (emp.actions.length > 0) {
+                            if (y > pageHeight - 15) { doc.addPage(); y = margin; }
+                            doc.setFont(undefined, 'bold');
+                            doc.text('План действий:', margin, y);
+                            y += 4;
+                            doc.setFont(undefined, 'normal');
+                            emp.actions.forEach(action => {
+                                if (y > pageHeight - 15) { doc.addPage(); y = margin; }
+                                const splitText = doc.splitTextToSize('→ ' + action, pageWidth - margin * 2 - 5);
+                                doc.text(splitText, margin + 2, y);
+                                y += splitText.length * 3.5 + 1;
+                            });
+                        }
+                        y += 4;
+                    });
+                }
+                
+                const pageCount = doc.internal.getNumberOfPages();
+                for (let i = 1; i <= pageCount; i++) {
+                    doc.setPage(i);
+                    doc.setFontSize(8);
+                    doc.setTextColor(150, 150, 150);
+                    doc.text(`Аналитика Сервиса Теплый Стан | ${dateStr} | Период: ${currentPeriodInfo.from} — ${currentPeriodInfo.to} | Стр. ${i} из ${pageCount}`, pageWidth / 2, pageHeight - 8, { align: 'center' });
+                }
+                
+                doc.save(`Отчет_Теплый_Стан_${dateStr.replace(/\./g, '-')}.pdf`);
+            } catch(e) {
+                console.error('PDF error:', e);
+                alert('Ошибка при создании PDF: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>📄</span> Скачать Отчет в PDF (A4)';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setCurrentDate();
+            renderMetrics();
+            if (sessionStorage.getItem('session_active') === 'true') enterApp();
+        });
+    </script>
+</body>
+</html>
